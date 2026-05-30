@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>실시간 마피아 추리 교실 🎮</title>
+    
+    <!-- React & ReactDOM CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <!-- Babel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Firebase 10.8.0 SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            transition: background-color 0.5s ease, color 0.3s ease;
+        }
+        @keyframes loading-bar {
+            0% { left: -33%; }
+            100% { left: 100%; }
+        }
+        .animate-loading-bar {
+            animation: loading-bar 1.5s infinite linear;
+        }
+        .splash-banner {
+            animation: splashAnim 3.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes splashAnim {
+            0% { opacity: 0; transform: translate(-50%, -100%) scale(0.8); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+            20% { transform: translate(-50%, 0) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); pointer-events: none; }
+        }
+        .animate-pulse-once {
+            animation: pulse-once 1.5s ease-out;
+        }
+        @keyframes pulse-once {
+            0% { transform: scale(0.98); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 15px rgba(99, 102, 241, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <div id="root"></div>
+
+    <script type="text/babel" data-presets="react,env">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 아이콘 정의 ---
+        const ShieldIcon = ({ className = "w-6 h-6" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        );
+        const SkullIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="10" r="8"/><path d="M12 18H9a2 2 0 0 1-2-2v-2c0-1.1.9-2 2-2h6a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3"/><path d="M9 10h.01"/><path d="M15 10h.01"/></svg>
+        );
+        const DoctorIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M4.8 19h14.4"/><path d="M12 5v10"/><path d="M7 10h10"/><circle cx="12" cy="12" r="10"/></svg>
+        );
+        const SearchIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        );
+        const UserIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        );
+        const PlayIcon = ({ className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        );
+        const UsersIcon = ({ className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        );
+        const CrownIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/></svg>
+        );
+        const ArrowRightIcon = ({ className="w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        );
+        const LogOutIcon = ({ className="w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        );
+
+        // --- 상수 및 직업 정의 ---
+        const EMOJIS = ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🦉','🐙','🐧','🐝','🦖','🦄','🦕','🐣'];
+        const getRandomEmoji = () => EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+        const generateRoomCode = () => Math.random().toString(36).substring(2, 6).toUpperCase();
+
+        const ROLES = {
+            mafia: { name: '마피아', icon: SkullIcon, color: 'text-rose-500', bg: 'bg-rose-950/90 border-rose-800 text-rose-100', desc: '밤마다 타깃을 비밀리에 결정해 처형할 수 있습니다.', item: '🔪 가상의 단검' },
+            doctor: { name: '의사', icon: DoctorIcon, color: 'text-emerald-400', bg: 'bg-emerald-950/90 border-emerald-800 text-emerald-100', desc: '밤마다 습격받을 대상을 치료하여 생명을 살립니다.', item: '💊 구급 약통' },
+            police: { name: '경찰', icon: SearchIcon, color: 'text-blue-400', bg: 'bg-blue-950/90 border-blue-800 text-blue-100', desc: '밤마다 용의자 한 명을 선택해 마피아가 맞는지 검문합니다.', item: '🔍 특수 돋보기' },
+            citizen: { name: '시민', icon: UserIcon, color: 'text-slate-400', bg: 'bg-slate-900 border-slate-700 text-slate-100', desc: '오로지 추리와 투표를 통해 교실 내의 악당을 색출해야 합니다.', item: '📜 무기명 투표권' }
+        };
+
+        const BOT_POOL = ['민우👦', '서연👧', '도윤👦', '하은👧', '지호👦', '서윤👧', '예준👦', '수아👧', '준우👦', '지우👧'];
+        
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'premium-mafia-edu-app';
+        const MAX_PLAYERS = 12; 
+        const MAX_ROUNDS = 10;  
+
+        // 🚨 여기에 선생님의 Firebase 정보를 직접 입력해 주세요! 🚨
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDw2bCYp-cTqPdCO4RwkfYHojHqwtRNk9k",
+            authDomain: "gen-lang-client-0934521353.firebaseapp.com",
+            projectId: "gen-lang-client-0934521353",
+            storageBucket: "gen-lang-client-0934521353.firebasestorage.app"
+        };
+
+
+        function App() {
+            // --- 상태 변수 ---
+            const [roomCode, setRoomCode] = useState('');
+            const [inputCode, setInputCode] = useState('');
+            const [playerName, setPlayerName] = useState('');
+            const [roomData, setRoomData] = useState(null);
+            
+            const [firebaseState, setFirebaseState] = useState({ db: null, auth: null, user: null });
+            const [toastMsg, setToastMsg] = useState('');
+            const [toastType, setToastType] = useState('info'); 
+            const [loading, setLoading] = useState(false);
+            
+            const [isVeiled, setIsVeiled] = useState(true);
+            const [splashBanner, setSplashBanner] = useState(null);
+
+            // 라운드/상태 변경 시 스플래시 배너 관리 (요청사항: 1줄 출력 완벽 유지)
+            useEffect(() => {
+                const currentData = roomData;
+                if (currentData && currentData.status === 'playing') {
+                    let bannerText = "";
+                    if (currentData.phase === 'day') bannerText = `${currentData.round}일 차 낮이 되었습니다 ☀️`;
+                    else if (currentData.phase === 'voting') bannerText = `${currentData.round}일 차 투표 재판이 열렸습니다 🗳️`;
+                    else if (currentData.phase === 'night') bannerText = `투표가 끝났습니다. ${currentData.round}일 차 밤이 되었습니다 🌙`;
+
+                    setSplashBanner(bannerText);
+                }
+            }, [roomData?.phase, roomData?.round]);
+
+            // 오프라인 봇 자동 투표 로직 (기존 유지)
+            useEffect(() => {
+                const currentData = roomData;
+                if (!currentData || currentData.status !== 'playing' || currentData.phase !== 'voting') return;
+
+                const isDriver = (roomData?.hostId === firebaseState.user?.uid);
+                if (!isDriver) return;
+
+                const aliveBotsWithoutVotes = Object.values(currentData.players).filter(
+                    p => p.isBot && p.isAlive && !currentData.votes?.[p.uid]
+                );
+
+                if (aliveBotsWithoutVotes.length === 0) return;
+
+                const timer = setTimeout(() => {
+                    const randomBot = aliveBotsWithoutVotes[Math.floor(Math.random() * aliveBotsWithoutVotes.length)];
+                    const aliveEveryone = Object.values(currentData.players).filter(p => p.isAlive && p.uid !== randomBot.uid);
+                    
+                    if (aliveEveryone.length > 0) {
+                        const randomTarget = aliveEveryone[Math.floor(Math.random() * aliveEveryone.length)];
+                        
+                        if (!firebaseState.db) return;
+                        const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(roomCode);
+                        roomRef.update({
+                            [`votes.${randomBot.uid}`]: randomTarget.uid
+                        }).catch(err => console.error(err));
+                    }
+                }, Math.random() * 1200 + 400);
+
+                return () => clearTimeout(timer);
+            }, [roomData?.phase, roomData?.votes, roomData?.hostId, firebaseState.user?.uid]);
+
+            // --- Firebase 자동 연결 로직 (오프라인 모드 방해물 완전 제거, 끝까지 멀티 접속 시도) ---
+            useEffect(() => {
+                let isMounted = true;
+
+                const initFirebase = async () => {
+                    try {
+                        if (firebase.apps.length) firebase.apps.forEach(app => app.delete());
+                        
+                        let activeConfig = FIREBASE_CONFIG;
+                        if (typeof __firebase_config !== 'undefined') {
+                            activeConfig = JSON.parse(__firebase_config);
+                        }
+
+                        // 선생님 API 정보 미입력 알림
+                        if (activeConfig.apiKey.includes("여기에_선생님의")) {
+                            if (isMounted) setLoading(false);
+                            showToast("선생님의 Firebase API 키를 코드에 입력해야 멀티플레이가 가능합니다.", "error");
+                            return; 
+                        }
+
+                        const appInstance = firebase.initializeApp(activeConfig);
+                        const dbInstance = appInstance.firestore();
+                        
+                        // 학교 방화벽 우회를 위한 롱폴링 강제 옵션 (웹소켓 차단 방지용 핵심 코드)
+                        try { dbInstance.settings({ experimentalForceLongPolling: true, merge: true }); } 
+                        catch (e) { console.warn(e); }
+
+                        const authInstance = appInstance.auth();
+
+                        if (isMounted) setLoading(true);
+
+                        // 태블릿 및 iOS 보안 정책으로 인한 로컬 스토리지 차단 방지용 옵션
+                        try { await authInstance.setPersistence(firebase.auth.Auth.Persistence.NONE || 'none'); } 
+                        catch(e) { console.warn(e); }
+
+                        let res;
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            res = await authInstance.signInWithCustomToken(__initial_auth_token);
+                        } else {
+                            res = await authInstance.signInAnonymously();
+                        }
+
+                        if (isMounted) {
+                            setFirebaseState({ db: dbInstance, auth: authInstance, user: res.user });
+                            setLoading(false);
+                            // 접속 성공!
+                        }
+                    } catch (err) {
+                        console.error("Firebase Init Error:", err);
+                        if (isMounted) setLoading(false);
+                        showToast("네트워크 보안 문제로 서버 접속이 원활하지 않습니다. 새로고침 해주세요.", "error");
+                    }
+                };
+
+                initFirebase();
+
+                return () => { isMounted = false; };
+            }, []);
+
+            // --- Firestore 실시간 리스너 ---
+            useEffect(() => {
+                if (!firebaseState.db || !roomCode) return;
+
+                setLoading(true);
+
+                const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(roomCode);
+                
+                const unsubRoom = roomRef.onSnapshot((docSnap) => {
+                    setLoading(false);
+                    if (docSnap.exists) { setRoomData(docSnap.data()); }
+                    else {
+                        setRoomData(null); setRoomCode('');
+                        showToast("방에 접속할 수 없거나 게임이 종료되었습니다.", "error");
+                    }
+                }, (error) => {
+                    setLoading(false); showToast("통신 장애가 발생했습니다. 네트워크 상태를 확인하세요.", "error");
+                });
+
+                return () => { unsubRoom(); };
+            }, [firebaseState, roomCode]);
+
+            const showToast = (msg, type = 'info') => {
+                setToastMsg(msg); setToastType(type);
+                setTimeout(() => setToastMsg(''), 4000);
+            };
+
+            // 🌟 방 개설 및 입장 로직 (멀티플레이 전용으로 원상복구)
+            const createRoom = async () => {
+                if (loading) return; 
+                if (!playerName.trim()) return showToast("본인의 이름을 기입해 주세요!", "error");
+                if (!firebaseState.db) return showToast("서버와 통신을 연결 중입니다. 잠시만 기다려주세요.", "info");
+
+                const newCode = generateRoomCode();
+                setLoading(true);
+                
+                const initialRoomState = {
+                    hostId: firebaseState.user?.uid || 'local-host', status: 'lobby', round: 0, phase: 'lobby',
+                    players: {
+                        [firebaseState.user?.uid || 'local-host']: { uid: firebaseState.user?.uid || 'local-host', name: playerName.trim(), emoji: getRandomEmoji(), isAlive: true, role: null, isBot: false }
+                    },
+                    votes: {}, nightActions: {}, logs: [`${playerName} 님이 대기실을 열었습니다! 접속코드: [${newCode}]`],
+                    lastNightResult: null, lastVotingTally: null, winner: null, createdAt: Date.now()
+                };
+                
+                try {
+                    const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(newCode);
+                    await roomRef.set(initialRoomState);
+                    setRoomCode(newCode);
+                    showToast("방 개설 완료! 학생들에게 코드를 알려주세요.", "success");
+                } catch (err) {
+                    console.error("Create Room Error:", err);
+                    showToast("방 생성 실패: 학교 네트워크의 방화벽 차단을 확인해주세요.", "error");
+                } finally { 
+                    setLoading(false); 
+                }
+            };
+
+            const joinRoom = async () => {
+                if (loading) return; 
+                const code = inputCode.toUpperCase().trim();
+                if (!playerName.trim()) return showToast("사용할 이름을 입력해 주세요!", "error");
+                if (!code || code.length !== 4) return showToast("4자리 입장 코드를 입력해 주세요.", "error");
+                if (!firebaseState.db) return showToast("서버와 통신을 연결 중입니다. 잠시만 기다려주세요.", "info");
+
+                setLoading(true);
+                try {
+                    const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(code);
+                    const snap = await roomRef.get();
+                    
+                    if (!snap.exists) {
+                        showToast("해당 코드를 가진 대기방이 없습니다.", "error");
+                        setLoading(false);
+                        return;
+                    }
+
+                    const currentRoom = snap.data();
+                    if (currentRoom.status !== 'lobby') {
+                        showToast("이미 진행 중인 방입니다.", "error");
+                        setLoading(false);
+                        return;
+                    }
+                    if (Object.keys(currentRoom.players).length >= MAX_PLAYERS) {
+                        showToast(`정원(${MAX_PLAYERS}명) 초과입니다.`, "error");
+                        setLoading(false);
+                        return;
+                    }
+
+                    const updatedPlayers = {
+                        ...currentRoom.players,
+                        [firebaseState.user.uid]: { uid: firebaseState.user.uid, name: playerName.trim(), emoji: getRandomEmoji(), isAlive: true, role: null, isBot: false }
+                    };
+
+                    await roomRef.set({ players: updatedPlayers }, { merge: true });
+                    setRoomCode(code); 
+                    showToast("입장 성공!", "success");
+                } catch (err) {
+                    console.error("Join Room Error:", err);
+                    showToast("입장 실패: 네트워크 연결 상태를 확인해주세요.", "error");
+                } finally { 
+                    setLoading(false); 
+                }
+            };
+
+            const startGame = async () => {
+                if (loading) return; 
+                const currentData = roomData;
+                if (!currentData || !firebaseState.db) return;
+                
+                let rolePool = ['mafia', 'mafia', 'mafia', 'police', 'police', 'doctor', 'doctor'];
+                while (rolePool.length < MAX_PLAYERS) rolePool.push('citizen');
+                rolePool = rolePool.sort(() => Math.random() - 0.5);
+
+                setLoading(true);
+                
+                let totalPlayers = { ...currentData.players };
+                let botCounter = 0;
+
+                while (Object.keys(totalPlayers).length < MAX_PLAYERS) {
+                    const botUid = `bot-id-${botCounter}`;
+                    totalPlayers[botUid] = {
+                        uid: botUid, name: BOT_POOL[botCounter] || `봇${botCounter}🤖`, emoji: getRandomEmoji(), isAlive: true, role: null, isBot: true
+                    };
+                    botCounter++;
+                }
+
+                const allPlayerUids = Object.keys(totalPlayers);
+                const balancedPlayers = {};
+                allPlayerUids.forEach((uid, index) => {
+                    balancedPlayers[uid] = { ...totalPlayers[uid], role: rolePool[index], isAlive: true };
+                });
+
+                const nextState = {
+                    status: 'playing', phase: 'day', round: 1, players: balancedPlayers,
+                    votes: {}, nightActions: {},
+                    lastNightResult: `새로운 게임이 시작되었습니다. 마을에 잠입한 마피아를 찾아내세요!`,
+                    lastVotingTally: null, winner: null
+                };
+
+                try {
+                    const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(roomCode);
+                    await roomRef.set(nextState, { merge: true });
+                } catch (err) {
+                    console.error("Start Game Error:", err);
+                    showToast("게임 시작 중 네트워크 오류가 발생했습니다.", "error");
+                } finally { 
+                    setLoading(false); 
+                }
+            };
+
+            const simulateBotActions = (currentPlayers, actions, phase) => {
+                const aliveBots = Object.values(currentPlayers).filter(p => p.isBot && p.isAlive);
+                const aliveEveryone = Object.values(currentPlayers).filter(p => p.isAlive);
+
+                aliveBots.forEach(bot => {
+                    if (phase === 'voting' && !actions[bot.uid]) {
+                        const candidates = aliveEveryone.filter(p => p.uid !== bot.uid);
+                        if (candidates.length > 0) actions[bot.uid] = candidates[Math.floor(Math.random() * candidates.length)].uid;
+                    } else if (phase === 'night' && !actions[`${bot.uid}_target`]) {
+                        if (bot.role === 'mafia') {
+                            const candidates = aliveEveryone.filter(p => p.role !== 'mafia');
+                            if (candidates.length > 0) actions[`${bot.uid}_target`] = candidates[Math.floor(Math.random() * candidates.length)].uid;
+                        } else if (bot.role === 'doctor') {
+                            actions[`${bot.uid}_target`] = aliveEveryone[Math.floor(Math.random() * aliveEveryone.length)].uid;
+                        } else if (bot.role === 'police') {
+                            const candidates = aliveEveryone.filter(p => p.uid !== bot.uid);
+                            if (candidates.length > 0) actions[`${bot.uid}_target`] = candidates[Math.floor(Math.random() * candidates.length)].uid;
+                        }
+                        actions[bot.uid] = true;
+                    }
+                });
+            };
+
+            const nextPhase = async () => {
+                if (!firebaseState.db || !roomData) return;
+
+                const currentData = roomData;
+                const currentPhase = currentData.phase;
+                let nextState = {};
+
+                if (currentPhase === 'day') {
+                    nextState = { phase: 'voting', votes: {} };
+                } 
+                else if (currentPhase === 'voting') {
+                    const votes = { ...currentData.votes };
+                    simulateBotActions(currentData.players, votes, 'voting');
+
+                    const voteCounts = {};
+                    Object.values(votes).forEach(targetUid => { voteCounts[targetUid] = (voteCounts[targetUid] || 0) + 1; });
+
+                    const votingTally = Object.entries(voteCounts).map(([uid, count]) => ({
+                        name: currentData.players[uid]?.name || '알수없음', count: count
+                    })).sort((a, b) => b.count - a.count);
+
+                    let maxVotes = 0, targetToKill = null, isTie = false;
+                    Object.entries(voteCounts).forEach(([uid, count]) => {
+                        if (count > maxVotes) { maxVotes = count; targetToKill = uid; isTie = false; }
+                        else if (count === maxVotes) isTie = true;
+                    });
+
+                    let updatedPlayers = { ...currentData.players };
+                    let actionReport = "";
+
+                    if (targetToKill && !isTie) {
+                        updatedPlayers[targetToKill].isAlive = false;
+                        actionReport = `투표가 끝났습니다. 💀 투표 결과 [${currentData.players[targetToKill].name}] 학생이 수감되었습니다.`;
+                    } else {
+                        actionReport = `투표가 끝났습니다. ⚖️ 투표 동률 혹은 무효로 아무도 수감되지 않았습니다.`;
+                    }
+
+                    const currentWinner = checkWinCondition(updatedPlayers);
+                    if (currentWinner) {
+                        nextState = { status: 'ended', players: updatedPlayers, winner: currentWinner, phase: 'ended', lastNightResult: actionReport, lastVotingTally: votingTally };
+                    } else {
+                        nextState = { phase: 'night', players: updatedPlayers, nightActions: {}, lastNightResult: actionReport, lastVotingTally: votingTally };
+                    }
+                } 
+                else if (currentPhase === 'night') {
+                    const actions = { ...currentData.nightActions };
+                    simulateBotActions(currentData.players, actions, 'night');
+
+                    let updatedPlayers = { ...currentData.players };
+                    const mafiaTargets = [];
+                    const docTargets = [];
+
+                    Object.values(updatedPlayers).forEach(p => {
+                        if (!p.isAlive) return;
+                        const targetUid = actions[`${p.uid}_target`];
+                        if (targetUid) {
+                            if (p.role === 'mafia') mafiaTargets.push(targetUid);
+                            if (p.role === 'doctor') docTargets.push(targetUid);
+                        }
+                    });
+
+                    const uniqueMafiaTargets = [...new Set(mafiaTargets)];
+                    const uniqueDocTargets = [...new Set(docTargets)];
+
+                    let deadThisNight = [];
+                    let lastNightReport = ""; 
+
+                    uniqueMafiaTargets.forEach(targetUid => {
+                        if (!uniqueDocTargets.includes(targetUid)) {
+                            deadThisNight.push(targetUid);
+                            if (updatedPlayers[targetUid]) {
+                                updatedPlayers[targetUid].isAlive = false;
+                            }
+                        }
+                    });
+
+                    const getNames = (uidArray) => uidArray.map(id => updatedPlayers[id]?.name || '알수없음').filter(Boolean).join(', ');
+
+                    if (uniqueMafiaTargets.length > 0) {
+                        lastNightReport += `🩸 마피아 습격을 받은 학생은 [${getNames(uniqueMafiaTargets)}] 이며, `;
+                    } else {
+                        lastNightReport += `🩸 마피아의 습격은 없었으며, `;
+                    }
+
+                    if (uniqueDocTargets.length > 0) {
+                        lastNightReport += `의사의 치료를 받은 학생은 [${getNames(uniqueDocTargets)}] 입니다.`;
+                    } else {
+                        lastNightReport += `의사의 치료를 받은 학생은 없습니다.`;
+                    }
+
+                    if (deadThisNight.length > 0) {
+                        lastNightReport += `\n💀 그 결과 어젯밤에 [${getNames(deadThisNight)}] 학생이 아웃되었습니다.`;
+                    } else {
+                        if (uniqueMafiaTargets.length > 0) {
+                            lastNightReport += `\n💖 그 결과 아무도 아웃되지 않았습니다!`;
+                        } else {
+                            lastNightReport += `\n🦉 어젯밤에는 아무도 아웃되지 않았습니다.`;
+                        }
+                    }
+
+                    const finalReport = lastNightReport.replace('\n', '\n'); 
+
+                    const currentWinner = checkWinCondition(updatedPlayers);
+                    if (currentWinner) {
+                        nextState = { status: 'ended', players: updatedPlayers, winner: currentWinner, phase: 'ended', lastNightResult: finalReport };
+                    } else if (currentData.round >= MAX_ROUNDS) { 
+                        nextState = { status: 'ended', players: updatedPlayers, winner: 'mafia', phase: 'ended', lastNightResult: `⏰ 시간 만료 (마피아 승리)` };
+                    } else {
+                        nextState = { phase: 'day', round: currentData.round + 1, players: updatedPlayers, votes: {}, nightActions: {}, lastNightResult: finalReport };
+                    }
+                }
+
+                setLoading(true);
+                
+                try { 
+                    const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(roomCode);
+                    await roomRef.set(nextState, { merge: true }); 
+                }
+                catch (err) { 
+                    console.error("Sync Error:", err); 
+                    showToast("서버 동기화 중 에러가 발생했습니다.", "error"); 
+                }
+                finally { setLoading(false); }
+            };
+
+            const checkWinCondition = (players) => {
+                const alivePlayers = Object.values(players).filter(p => p.isAlive);
+                const mafiaAlive = alivePlayers.filter(p => p.role === 'mafia').length;
+                const citizenAlive = alivePlayers.length - mafiaAlive;
+
+                if (mafiaAlive === 0) return 'citizen';
+                if (mafiaAlive >= citizenAlive) return 'mafia';
+                return null;
+            };
+
+            // 🌟 실시간 투표 증발 버그를 고친 완벽한 Update 기반 액션 제출 로직
+            const submitAction = async (actionType, targetUid) => {
+                if (loading) return; 
+                const myId = firebaseState.user?.uid;
+                const currentData = roomData;
+                
+                if (!myId || !currentData) return;
+                
+                const myPlayerData = currentData.players[myId];
+
+                if (!myPlayerData?.isAlive) return showToast("아웃된 유저는 행동할 수 없습니다.", "error");
+                if (!firebaseState.db) return showToast("서버와 통신 중입니다. 잠시만 기다려주세요.", "info");
+                
+                setLoading(true);
+                
+                try {
+                    const roomRef = firebaseState.db.collection('artifacts').doc(appId).collection('public').doc('data').collection('mafia_rooms').doc(roomCode);
+                    
+                    if (actionType === 'vote') {
+                        // 투표 시 다른 사람의 투표 결과를 지우지 않도록 독립적으로 자신의 필드만 Update (중요!)
+                        await roomRef.update({
+                            [`votes.${myId}`]: targetUid
+                        });
+                        showToast("지목 완료!", "success");
+                    } else {
+                        // 밤 턴 직업 행동 시 다른 사람의 행동을 지우지 않도록 독립 필드 Update (중요!)
+                        const myRole = myPlayerData.role;
+                        let updates = {};
+                        updates[`nightActions.${myId}_target`] = targetUid;
+                        updates[`nightActions.${myId}`] = true;
+
+                        if (myRole === 'police') {
+                            const isMafia = currentData.players[targetUid].role === 'mafia';
+                            showToast(isMafia ? `🚨 [${currentData.players[targetUid].name}] 은(는) 마피아입니다!` : `✅ [${currentData.players[targetUid].name}] 은(는) 시민입니다.`, isMafia ? "error" : "success");
+                        }
+
+                        await roomRef.update(updates);
+                    }
+                } catch (err) {
+                    console.error("Action Submit Error:", err);
+                    showToast("네트워크 장애로 행동이 반영되지 않았습니다. 잠시 후 다시 눌러주세요.", "error");
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const leaveRoom = () => { setRoomCode(''); setRoomData(null); };
+
+            const myId = firebaseState.user?.uid || 'local-host';
+            const currentData = roomData;
+            const myData = currentData?.players?.[myId];
+            const isHost = currentData?.hostId === myId;
+            const totalAliveCount = currentData ? Object.values(currentData.players).filter(p => p.isAlive).length : 0;
+            const myRoleInfo = myData?.role ? ROLES[myData.role] : null;
+
+            let containerBg = "bg-slate-950 text-slate-100";
+            let contentCardBg = "bg-slate-900/80 border-slate-800/60";
+            
+            if (currentData?.status === 'lobby' || !roomCode) {
+                containerBg = "bg-gradient-to-br from-indigo-950 via-slate-950 to-rose-950 text-slate-100";
+                contentCardBg = "bg-slate-950/40 border-indigo-500/20";
+            } else if (currentData?.phase === 'day') {
+                containerBg = "bg-slate-100 text-slate-800";
+                contentCardBg = "bg-white border-slate-200/80 shadow-lg";
+            } else if (currentData?.phase === 'voting') {
+                containerBg = "bg-amber-50 text-slate-800";
+                contentCardBg = "bg-white border-amber-200/90 shadow-lg";
+            } else if (currentData?.phase === 'night') {
+                containerBg = "bg-slate-950 text-slate-100";
+                contentCardBg = "bg-slate-900/90 border-indigo-900/60 shadow-2xl";
+            }
+
+            return (
+                <div className={`min-h-screen transition-all duration-700 pb-16 flex flex-col ${containerBg}`}>
+                    
+                    {/* 최상단 진행도 로딩 바 */}
+                    {loading && (
+                        <div className="w-full h-1.5 bg-indigo-500/20 relative overflow-hidden shrink-0">
+                            <div className="absolute top-0 left-0 bottom-0 bg-indigo-500 w-1/3 animate-loading-bar rounded-full"></div>
+                        </div>
+                    )}
+
+                    {/* 실시간 알림 토스트 */}
+                    {toastMsg && (
+                        <div className="fixed top-12 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-lg">
+                            <div className={`p-5 rounded-2xl shadow-2xl flex items-center justify-center gap-4 border text-center ${
+                                toastType === 'success' ? 'bg-emerald-950/95 text-emerald-200 border-emerald-500' :
+                                toastType === 'error' ? 'bg-rose-950/95 text-rose-200 border-rose-500' :
+                                'bg-slate-900/95 text-slate-100 border-slate-700'
+                            }`}>
+                                <p className="text-base font-black leading-relaxed tracking-wide">{toastMsg}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 라운드/턴 변경 스플래시 배너: 한 줄 출력 처리 */}
+                    {splashBanner && (
+                        <div className="fixed top-1/4 left-1/2 -translate-x-1/2 z-50 pointer-events-none text-center splash-banner">
+                            <div className="bg-black/95 text-white border-4 border-indigo-500 px-6 py-5 md:px-10 md:py-6 rounded-3xl shadow-[0_0_50px_rgba(99,102,241,0.5)] inline-block backdrop-blur-md max-w-full">
+                                <h2 className="text-base sm:text-xl md:text-3xl lg:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-rose-300 to-amber-300 drop-shadow-sm whitespace-nowrap">
+                                    📢 {splashBanner}
+                                </h2>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 메인 콘텐츠 바디 */}
+                    <main className="max-w-5xl w-full mx-auto px-4 md:px-6 pt-6 md:pt-10 flex-1 flex flex-col justify-start pb-20">
+
+                        {/* 1. 홈 대기 화면 */}
+                        {!roomCode && (
+                          <div className={`rounded-[2rem] p-8 md:p-12 border shadow-2xl flex flex-col gap-10 text-slate-100 ${contentCardBg}`}>
+                            
+                            <div className="text-center space-y-6">
+                              <div className="flex justify-center mb-8 relative">
+                                  <div className="absolute inset-0 bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 blur-2xl opacity-40 rounded-full w-40 h-40 mx-auto animate-pulse"></div>
+                                  <div className="relative bg-slate-900/90 border border-slate-700/80 p-8 rounded-full shadow-2xl flex items-center justify-center gap-6 backdrop-blur-md">
+                                      <SkullIcon className="w-16 h-16 text-rose-500 drop-shadow-[0_0_20px_rgba(244,63,94,0.7)]" />
+                                      <SearchIcon className="w-16 h-16 text-indigo-400 drop-shadow-[0_0_20px_rgba(99,102,241,0.7)]" />
+                                  </div>
+                              </div>
+                              
+                              <h2 className="text-4xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-white to-rose-300 drop-shadow-sm tracking-tight pb-3">
+                                실시간 마피아 추리 교실
+                              </h2>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-slate-800/80">
+                              
+                              <div className="flex flex-col gap-4 bg-slate-900/40 p-6 rounded-[1.5rem] border border-slate-800/60 shadow-inner">
+                                <label className="flex items-center gap-2 text-lg font-extrabold text-slate-300">
+                                   <UserIcon className="w-6 h-6 text-indigo-400" /> 1. 참가자 이름 입력
+                                </label>
+                                <input 
+                                  type="text" 
+                                  value={playerName} 
+                                  onChange={e => setPlayerName(e.target.value)} 
+                                  className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-6 py-5 font-bold text-xl text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-600 transition-all shadow-md"
+                                  placeholder="예: 홍길동"
+                                  maxLength={10}
+                                />
+                                <div className="flex-1 min-h-[12px]"></div>
+                                <button 
+                                  onClick={createRoom}
+                                  disabled={loading}
+                                  className={`w-full ${loading ? 'bg-slate-700 cursor-not-allowed' : 'bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 active:scale-[0.98]'} text-white font-black py-5 px-6 rounded-xl shadow-xl transition-all flex items-center justify-center gap-3 text-xl border border-indigo-400/30`}
+                                >
+                                  <UsersIcon className="w-7 h-7" /> {loading ? "처리 중..." : "새 방 만들기 (호스트)"}
+                                </button>
+                              </div>
+
+                              <div className="flex flex-col gap-4 bg-slate-900/40 p-6 rounded-[1.5rem] border border-slate-800/60 shadow-inner">
+                                <label className="flex items-center gap-2 text-lg font-extrabold text-slate-300">
+                                   <PlayIcon className="w-6 h-6 text-rose-400" /> 2. 초대 코드 입력
+                                </label>
+                                <input 
+                                  type="text" 
+                                  value={inputCode} 
+                                  onChange={e => setInputCode(e.target.value)} 
+                                  className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-6 py-5 font-mono text-center font-black text-3xl text-rose-400 outline-none uppercase tracking-widest placeholder-slate-700 focus:ring-2 focus:ring-rose-500 shadow-md"
+                                  placeholder="코드 입력"
+                                  maxLength={4}
+                                />
+                                <div className="flex-1 min-h-[12px]"></div>
+                                <button 
+                                  onClick={joinRoom}
+                                  disabled={loading}
+                                  className={`w-full ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-200 hover:bg-white active:scale-[0.98]'} text-slate-900 font-black py-5 px-6 rounded-xl transition-all text-xl shadow-xl border border-slate-300`}
+                                >
+                                  {loading ? "처리 중..." : "대기방 참여하기"}
+                                </button>
+                              </div>
+
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 2. 대기실 로비 화면 */}
+                        {currentData?.status === 'lobby' && (
+                          <div className="space-y-8">
+                            <div className={`px-6 py-12 rounded-[2.5rem] border text-center relative overflow-hidden flex flex-col items-center gap-6 ${contentCardBg}`}>
+                              <CrownIcon className="w-32 h-32 text-indigo-500/10 absolute -right-4 -top-4" />
+                              
+                              <div className="flex flex-col items-center gap-2 z-10">
+                                  <span className="text-sm bg-rose-600 text-white px-4 py-1.5 rounded-full font-black tracking-widest">방 코드: {roomCode}</span>
+                                  <h2 className="text-4xl font-black mt-2">참가 학생 입장 중...</h2>
+                              </div>
+
+                              {isHost && (
+                                <button 
+                                  onClick={startGame} 
+                                  disabled={loading}
+                                  className={`mt-6 z-10 ${loading ? 'bg-slate-700 cursor-not-allowed' : 'bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 hover:scale-105 active:scale-95 animate-pulse'} text-white font-extrabold py-5 px-12 rounded-full shadow-[0_10px_25px_rgba(79,70,229,0.5)] transition-all flex items-center gap-3 text-2xl border border-indigo-300/30`}
+                                >
+                                  <PlayIcon className="w-8 h-8" /> 게임 시작!
+                                </button>
+                              )}
+                            </div>
+
+                            <div className={`p-8 rounded-[2rem] border ${contentCardBg}`}>
+                                <div className="flex justify-between items-center mb-6">
+                                    <h3 className="font-black text-2xl">접속된 학생들 ({Object.keys(currentData.players).length}명)</h3>
+                                    <button onClick={leaveRoom} className="flex items-center gap-1.5 text-sm font-bold text-slate-400 hover:text-rose-400 transition-colors">
+                                        <LogOutIcon className="w-5 h-5"/> 방 나가기
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                {Object.values(currentData.players)
+                                  .sort((a, b) => a.uid.localeCompare(b.uid))
+                                  .map(p => (
+                                  <div key={p.uid} className="flex items-center gap-4 p-4 rounded-2xl bg-white/5 border border-white/10 text-slate-100 shadow-md">
+                                    <span className="text-4xl">{p.emoji}</span>
+                                    <span className="font-black text-lg truncate flex-1">{p.name}</span>
+                                  </div>
+                                ))}
+                                </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 3. 게임 플레이 화면 */}
+                        {currentData?.status === 'playing' && myData && (
+                          <div className="space-y-6">
+                            
+                            {/* 지난밤 결과 요약 브리핑 */}
+                            {currentData.phase === 'day' && currentData.lastNightResult && (
+                                <div className="p-6 rounded-2xl border-2 border-indigo-300 bg-indigo-50 text-indigo-950 shadow-lg flex flex-col gap-3 animate-pulse-once">
+                                    <span className="text-sm font-black text-indigo-600 flex items-center gap-2">
+                                        <ShieldIcon className="w-5 h-5"/> 📰 지난 밤 사건 브리핑 (혹은 투표 결과)
+                                    </span>
+                                    <p className="text-xl font-extrabold leading-snug tracking-tight whitespace-pre-wrap">{currentData.lastNightResult}</p>
+                                </div>
+                            )}
+
+                            {/* 상단 라운드/턴 정보 보드 */}
+                            <div className={`px-6 py-8 rounded-[2rem] border-2 flex items-center justify-between shadow-md transition-all duration-300 ${
+                              currentData.phase === 'day' ? 'bg-sky-100 border-sky-300 text-sky-950' : 
+                              currentData.phase === 'voting' ? 'bg-amber-100 border-amber-400 text-amber-950' : 
+                              'bg-slate-900 border-indigo-800 text-slate-100'
+                            }`}>
+                              <div className="flex flex-col gap-1">
+                                  <div className="text-base font-extrabold uppercase tracking-widest opacity-80">라운드 {currentData.round} / {MAX_ROUNDS}</div>
+                                  <div className="text-3xl md:text-4xl font-black mt-1 tracking-tight">
+                                    {currentData.phase === 'day' && '☀️ 낮 턴 : 토론 및 단서 탐색'}
+                                    {currentData.phase === 'voting' && '🗳️ 재판 턴 : 다수결 투표'}
+                                    {currentData.phase === 'night' && '🌙 밤 턴 : 직업 고유 행동'}
+                                  </div>
+                              </div>
+                              {isHost && (
+                                <button onClick={nextPhase} disabled={loading} className={`py-4 px-8 rounded-2xl text-xl font-black ${loading ? 'bg-indigo-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-transform'} text-white shadow-xl flex items-center gap-2`}>
+                                  진행하기 <ArrowRightIcon className="w-7 h-7" />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* 투표 완료 인디케이터 및 실시간 투표 집계 현황판 */}
+                            {currentData.phase === 'voting' && (
+                                <div className="p-6 rounded-[2rem] bg-amber-100/90 border-2 border-amber-300 text-slate-900 shadow-inner">
+                                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
+                                        <h4 className="text-lg font-black text-amber-900 flex items-center gap-2">
+                                            🗳️ 실시간 투표 집계 현황
+                                            <span className="text-sm font-bold text-amber-700 bg-amber-200/50 px-2.5 py-0.5 rounded-lg border border-amber-300/50 tracking-tight">
+                                                ({Object.keys(currentData.votes || {}).length} / {totalAliveCount}명 완료)
+                                            </span>
+                                        </h4>
+                                        {/* 모든 생존자가 투표를 마치면 나타나는 강조 문구 */}
+                                        {Object.keys(currentData.votes || {}).length === totalAliveCount && totalAliveCount > 0 && (
+                                            <div className="bg-rose-500 text-white px-5 py-1.5 rounded-xl font-black text-sm shadow-md animate-pulse whitespace-nowrap">
+                                                투표가 끝났습니다
+                                            </div>
+                                        )}
+                                    </div>
+                                    
+                                    {/* 투표 집계 현황 카드 크기 고정 및 1줄 4칸 총 3줄 노출 */}
+                                    <div className="grid grid-cols-4 gap-1.5 md:gap-3">
+                                        {Object.values(currentData.players)
+                                            .map(targetPlayer => {
+                                                const voters = Object.entries(currentData.votes || {})
+                                                    .filter(([_, targetUid]) => targetUid === targetPlayer.uid)
+                                                    .map(([voterUid]) => currentData.players[voterUid])
+                                                    .filter(Boolean);
+                                                return { targetPlayer, voters };
+                                            })
+                                            .sort((a, b) => b.voters.length - a.voters.length || a.targetPlayer.uid.localeCompare(b.targetPlayer.uid))
+                                            .map(item => (
+                                                <div key={item.targetPlayer.uid} className="flex flex-col bg-white p-2 md:p-3 rounded-xl border-2 border-amber-200 shadow-sm h-[72px] md:h-24 overflow-hidden transition-all">
+                                                    <div className="flex items-center justify-between gap-1 md:pb-1 md:border-b border-amber-100/50">
+                                                        <div className="flex items-center gap-1 md:gap-1.5 min-w-0">
+                                                            <span className="text-xl md:text-2xl shrink-0">{item.targetPlayer.emoji}</span>
+                                                            <span className="font-black text-[9px] md:text-xs text-slate-800 truncate">{item.targetPlayer.name}</span>
+                                                        </div>
+                                                        <span className={`px-1.5 py-0.5 rounded-md font-black text-[9px] md:text-xs shrink-0 shadow-sm ${item.voters.length > 0 ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-400'}`}>
+                                                            {item.voters.length}표
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-0.5 md:gap-1 mt-1 overflow-y-auto pr-1">
+                                                        {item.voters.map(v => (
+                                                            <span key={v.uid} className="px-1 md:px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-bold text-[8px] md:text-[9px] truncate max-w-full">
+                                                                {v.name}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))
+                                        }
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* 메인 생존자 패널 (액션 및 지목) */}
+                            <div className={`rounded-[2rem] p-4 md:p-8 shadow-xl border ${currentData.phase === 'night' ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
+                              <h3 className="font-black text-xl md:text-2xl mb-4 md:mb-6">생존자 목록 ({totalAliveCount}명 생존)</h3>
+                              
+                              <div className="grid grid-cols-6 gap-1 md:gap-2">
+                                {Object.values(currentData.players)
+                                  .sort((a, b) => a.uid.localeCompare(b.uid))
+                                  .map(p => {
+                                  const isDead = !p.isAlive;
+                                  
+                                  const canAct = myData.isAlive && !isDead && p.uid !== myId && (
+                                    (currentData.phase === 'voting' && !currentData.votes?.[myId]) || 
+                                    (currentData.phase === 'night' && myData.role !== 'citizen' && !currentData.nightActions?.[`${myId}_target`])
+                                  );
+
+                                  const myNightTarget = currentData.nightActions?.[`${myId}_target`];
+                                  const isMyVoteTarget = currentData.phase === 'voting' && currentData.votes?.[myId] === p.uid;
+                                  const isMafiaTarget = currentData.phase === 'night' && myData.role === 'mafia' && myNightTarget === p.uid;
+                                  const isDocTarget = currentData.phase === 'night' && myData.role === 'doctor' && myNightTarget === p.uid;
+                                  const isPoliceTarget = currentData.phase === 'night' && myData.role === 'police' && myNightTarget === p.uid;
+
+                                  let targetStyle = '';
+                                  if (isMyVoteTarget) targetStyle = 'bg-amber-100 border-amber-400 ring-2 ring-amber-400/80 scale-105 brightness-110 shadow-[0_0_15px_rgba(251,191,36,0.6)] z-10';
+                                  else if (isMafiaTarget) targetStyle = 'bg-rose-100 border-rose-500 ring-2 ring-rose-500/80 scale-105 brightness-110 shadow-[0_0_15px_rgba(225,29,72,0.8)] z-10';
+                                  else if (isDocTarget) targetStyle = 'bg-emerald-100 border-emerald-500 ring-2 ring-emerald-500/80 scale-105 brightness-110 shadow-[0_0_15px_rgba(16,185,129,0.8)] z-10';
+                                  else if (isPoliceTarget) targetStyle = 'bg-blue-100 border-blue-500 ring-2 ring-blue-500/80 scale-105 brightness-110 shadow-[0_0_15px_rgba(59,130,246,0.8)] z-10';
+                                  else if (canAct) targetStyle = 'bg-indigo-50 border-indigo-300 hover:bg-indigo-100 hover:scale-105 cursor-pointer text-indigo-900 shadow-sm';
+                                  else if (isDead) targetStyle = 'bg-slate-100 border-slate-200 opacity-40 grayscale cursor-not-allowed';
+                                  else targetStyle = currentData.phase === 'night' ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-50 border-slate-200';
+
+                                  return (
+                                    <button 
+                                      key={p.uid}
+                                      disabled={!canAct || loading}
+                                      onClick={() => submitAction(currentData.phase === 'voting' ? 'vote' : 'night', p.uid)}
+                                      className={`relative flex flex-col items-center justify-center p-1.5 md:p-3 rounded-xl border-2 text-center transition-all duration-300 ${targetStyle}`}
+                                    >
+                                      <span className="text-2xl md:text-4xl mb-1">{p.emoji}</span>
+                                      
+                                      <span className={`font-extrabold text-[9px] md:text-sm truncate w-full px-0.5 ${isDead ? 'line-through text-slate-400' : ''}`}>
+                                        {p.name}
+                                      </span>
+                                      
+                                      <div className="flex gap-0.5 mt-0.5 h-3 md:h-4 items-center">
+                                          {p.uid === myId && <span className="text-[8px] md:text-[9px] bg-slate-900 text-white px-1 md:px-1.5 py-0.5 rounded font-bold shadow-sm">나</span>}
+                                          {isDead && <span className="text-[8px] md:text-[9px] bg-rose-600 text-white px-1 md:px-1.5 py-0.5 rounded font-bold shadow-sm">사망</span>}
+                                      </div>
+
+                                      <div className="absolute -top-1.5 -right-1.5 md:-top-2 md:-right-2 flex flex-col gap-1 z-20">
+                                        {isMyVoteTarget && <span className="text-[8px] md:text-[10px] bg-amber-500 text-white px-1.5 md:px-2 py-0.5 rounded font-black shadow-lg border border-amber-300">투표함</span>}
+                                        {isMafiaTarget && <span className="text-[8px] md:text-[10px] bg-rose-600 text-white px-1.5 md:px-2 py-0.5 rounded font-black shadow-lg border border-rose-400 animate-pulse">아웃 선택</span>}
+                                        {isDocTarget && <span className="text-[8px] md:text-[10px] bg-emerald-500 text-white px-1.5 md:px-2 py-0.5 rounded font-black shadow-lg border border-emerald-400">치료됨</span>}
+                                        {isPoliceTarget && (
+                                            <span className="text-[8px] md:text-[10px] bg-blue-600 text-white px-1.5 md:px-2 py-0.5 rounded font-black shadow-lg border border-blue-400 whitespace-nowrap">
+                                                {currentData.players[p.uid].role === 'mafia' ? '마피아🚨' : '시민✅'}
+                                            </span>
+                                        )}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* 역할 및 카드 (생존자 / 관전자 분기 처리) */}
+                            {myData.isAlive ? (
+                                <div className="relative mt-2">
+                                  <div className={`p-6 rounded-[2rem] border shadow-md flex items-center gap-6 transition-all duration-300 ${isVeiled ? 'filter blur-md select-none pointer-events-none' : ''} ${myRoleInfo.bg}`}>
+                                    <div className="bg-white p-4 rounded-2xl text-slate-800 shadow-sm shrink-0">
+                                        <myRoleInfo.icon className={`w-12 h-12 ${myRoleInfo.color}`} />
+                                    </div>
+                                    <div className="flex-1">
+                                      <div className="text-sm font-extrabold opacity-70 tracking-widest uppercase mb-1">나의 비밀 직업 확인</div>
+                                      <div className="text-3xl font-black">{myRoleInfo.name}</div>
+                                      <p className="text-base font-bold mt-2 leading-relaxed">{myRoleInfo.desc}</p>
+                                    </div>
+                                  </div>
+
+                                  {isVeiled && (
+                                      <div onClick={() => setIsVeiled(false)} className="absolute inset-0 bg-slate-900/95 border-2 border-indigo-500 rounded-[2rem] flex items-center justify-center cursor-pointer z-10 shadow-xl transition-colors hover:bg-slate-900">
+                                          <h4 className="text-xl font-black text-indigo-300 flex items-center gap-2">
+                                            <ShieldIcon className="w-6 h-6"/> 터치하여 내 역할 확인하기
+                                          </h4>
+                                      </div>
+                                  )}
+                                  {!isVeiled && (
+                                      <button onClick={() => setIsVeiled(true)} className="absolute top-5 right-5 text-sm bg-slate-950 text-slate-300 px-4 py-2 rounded-xl border-2 border-slate-700 hover:text-white hover:border-slate-500 font-bold transition-all shadow-md">
+                                        🙈 가리기
+                                      </button>
+                                  )}
+                                </div>
+                            ) : (
+                                <div className="relative mt-2">
+                                    <div className="bg-slate-800/80 p-8 rounded-[2rem] border-2 border-slate-700 text-center flex flex-col items-center justify-center gap-4 shadow-inner">
+                                        <SkullIcon className="w-16 h-16 mx-auto text-rose-500/70" />
+                                        <div>
+                                            <h3 className="text-2xl font-black text-slate-300">사망 (관전자 상태)</h3>
+                                            <p className="text-lg font-bold text-slate-400 mt-2">아웃이 되어 게임의 관찰만 가능합니다.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                          </div>
+                        )}
+
+                        {/* 4. 게임 종료 정산 화면 */}
+                        {currentData?.status === 'ended' && (
+                          <div className="bg-white rounded-[2.5rem] p-10 md:p-16 shadow-2xl border-4 border-yellow-400 text-center space-y-8 text-slate-800 flex flex-col justify-center items-center h-full">
+                            <CrownIcon className="w-24 h-24 mx-auto text-yellow-500 animate-bounce" />
+                            
+                            <div>
+                                <h2 className="text-4xl md:text-5xl font-black mb-4">
+                                    {currentData.winner === 'citizen' ? '🎉 시민 세력 최종 승리!' : '🩸 마피아 세력 최종 승리!'}
+                                </h2>
+                                <p className="text-lg font-bold text-slate-500">모든 게임이 종료되었습니다. 친구들과 결과를 확인하세요!</p>
+                            </div>
+
+                            <button onClick={leaveRoom} className="mt-8 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-5 px-10 rounded-full shadow-[0_10px_20px_rgba(79,70,229,0.3)] text-xl transition-all active:scale-95">
+                                대기방으로 복귀하여 다시하기
+                            </button>
+                          </div>
+                        )}
+                    </main>
+
+                    {/* 인게임 하단 구석 방 나가기 메뉴 (보험용) */}
+                    {(currentData?.status === 'playing' || currentData?.status === 'ended') && (
+                        <div className="fixed bottom-4 right-4 z-40">
+                            <button onClick={leaveRoom} className="text-xs font-bold text-slate-500 hover:text-rose-500 bg-black/20 hover:bg-black/50 px-3 py-1.5 rounded-lg backdrop-blur-sm transition-all">
+                                강제 퇴장
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
